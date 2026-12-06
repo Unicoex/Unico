@@ -1,0 +1,58 @@
+name: Build IPA iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar archivos
+        run: |
+          mkdir -p source
+          unzip -q panther-ios-conectada-corregido.zip -d source
+
+      - name: Buscar proyecto Xcode
+        run: |
+          PROJECT=$(find source -name "ThreeOneOSFive.xcodeproj" -print -quit)
+
+          if [ -z "$PROJECT" ]; then
+            echo "No se encontró el proyecto Xcode"
+            exit 1
+          fi
+
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - name: Compilar aplicación
+        run: |
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "3105" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Crear IPA
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos \
+            -maxdepth 1 -name "*.app" -print -quit)
+
+          mkdir Payload
+          cp -R "$APP" Payload/
+
+          zip -qr Panther-iOS.ipa Payload
+
+      - name: Descargar IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Panther-iOS-IPA
+          path: Panther-iOS.ipa
+          retention-days: 30
